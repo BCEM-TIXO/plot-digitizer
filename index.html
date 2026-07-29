@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plot Digitizer — оцифровка графиков свойств материалов</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ============= SIDEBAR ============= -->
+  <div id="sidebar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-title">Plot Digitizer</div>
+      <div class="brand-sub">→ PCHIP · scipy</div>
+    </div>
+
+    <div class="sidebar-scroll">
+
+      <!-- ---- Project ---- -->
+      <div class="section">
+        <div class="section-head">
+          <div class="section-title">Проект</div>
+        </div>
+        <div class="field">
+          <label>Название графика</label>
+          <input type="text" id="projectName" placeholder="напр. Теплопроводность стали 12Х18Н10Т">
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btnLoadImage">Загрузить изображение</button>
+          <button class="btn" id="btnImportProject">Импорт JSON</button>
+        </div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button class="btn primary" id="btnExportProject">Экспорт проекта JSON</button>
+        </div>
+        <input type="file" id="fileImage" accept="image/png,image/jpeg" class="hidden">
+        <input type="file" id="fileProject" accept="application/json" class="hidden">
+      </div>
+
+      <!-- ---- Rotation ---- -->
+      <div class="section" id="sectionRotation">
+        <div class="section-head">
+          <div class="section-title">Поворот изображения</div>
+        </div>
+        <button class="pick-btn" id="btnPickRotation">Указать 2 точки на горизонтали оси X →</button>
+        <div class="field" style="margin-top:8px;">
+          <label>Угол коррекции (°)</label>
+          <input type="number" id="rotationDeg" value="0" step="0.1">
+        </div>
+        <div class="tip">Клик по двум точкам, которые должны лежать на одной горизонтали — угол посчитается и применится автоматически. Можно поправить вручную полем выше.</div>
+      </div>
+
+      <!-- ---- Perspective / frame corners ---- -->
+      <div class="section" id="sectionFrameCorners">
+        <div class="section-head">
+          <div class="section-title">Коррекция перспективы (опц.)</div>
+        </div>
+        <div class="calib-point-head" style="margin-bottom:6px;">
+          <span>Статус</span>
+          <span class="status unset" id="frameCornersStatus">не используется</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn small" id="btnPickCorners">Указать 4 угла рамки →</button>
+          <button class="btn small danger" id="btnResetCorners" disabled>Сбросить</button>
+        </div>
+        <div class="tip">Только если график заключён в прямоугольную рамку и на скане виден перекос (не просто наклон, а трапеция — например фото не строго анфас). Указывает по порядку: верх-лево → верх-право → низ-право → низ-лево. Заменяет собой обычный поворот — если рамки нет или перекоса нет, эта функция не нужна.</div>
+      </div>
+
+      <!-- ---- X axis ---- -->
+      <div class="section" id="sectionXAxis">
+        <div class="section-head">
+          <div class="section-title">Ось X (общая)</div>
+        </div>
+        <div id="xAxisPoints"></div>
+        <div class="field-row" style="margin-top:6px;">
+          <div class="field"><label>Значение X1</label><input type="number" id="xVal1" step="any"></div>
+          <div class="field"><label>Значение X2</label><input type="number" id="xVal2" step="any"></div>
+        </div>
+        <div class="tip">2 опорные точки задают линейное преобразование пиксель → физическое значение X.</div>
+      </div>
+
+      <!-- ---- Y sub-axes ---- -->
+      <div class="section" id="sectionYAxes">
+        <div class="section-head">
+          <div class="section-title">Подоси Y <span class="count" id="yAxesCount"></span></div>
+          <button class="btn small" id="btnAddYAxis">+ подось</button>
+        </div>
+        <div id="yAxesList"></div>
+        <div class="tip">Каждая подось — независимая калибровка (2 точки пиксель↔значение). Кнопка ⧉ дублирует подось вместе с уже расставленными опорными точками — удобно, когда на графике две шкалы идут по одним и тем же линиям сетки, но с разными числами.</div>
+      </div>
+
+      <!-- ---- Properties ---- -->
+      <div class="section" id="sectionProps">
+        <div class="section-head">
+          <div class="section-title">Свойства <span class="count" id="propsCount"></span></div>
+          <button class="btn small" id="btnAddProp">+ свойство</button>
+        </div>
+        <div id="propsList"></div>
+        <div class="empty-hint" id="propsEmptyHint">Добавьте свойство, чтобы начать расставлять точки данных.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============= MAIN ============= -->
+  <div id="main">
+    <div id="toolbar">
+      <div class="tool-group">
+        <button class="mode-btn on" id="modeSelect" title="Выбор / перетаскивание точек (V)">⇖ Выбор</button>
+        <button class="mode-btn" id="modeAddPoint" title="Добавить точку активного свойства (A)">+ Точка</button>
+        <button class="mode-btn" id="modePan" title="Панорамирование (Space, либо СКМ/ПКМ в любом режиме)">✥ Пан</button>
+      </div>
+      <div class="tool-sep"></div>
+      <div class="tool-group">
+        <button class="btn small" id="btnZoomOut">−</button>
+        <div class="zoom-readout" id="zoomReadout">100%</div>
+        <button class="btn small" id="btnZoomIn">+</button>
+        <button class="btn small" id="btnZoomFit">Fit</button>
+      </div>
+      <div class="tool-sep"></div>
+      <label class="switch-mini"><input type="checkbox" id="chkDimOthers" checked> приглушать неактивные свойства</label>
+      <label class="switch-mini"><input type="checkbox" id="chkShowCalib" checked> показывать калибровку активной оси</label>
+      <div class="toolbar-spacer"></div>
+      <div class="tool-group" id="activePropIndicator" style="font-size:11.5px; color: var(--text-dim);"></div>
+    </div>
+
+    <div id="canvas-wrap">
+      <canvas id="canvas" width="10" height="10"></canvas>
+      <div class="no-image-msg" id="noImageMsg">
+        <div class="big">⌗</div>
+        <div>Загрузите изображение графика, чтобы начать</div>
+      </div>
+    </div>
+
+    <div id="status-bar">
+      <span id="statusMode">Режим: <b>выбор</b></span>
+      <span id="statusPx">px: <b>—</b></span>
+      <span id="statusPhys">знач.: <b>—</b></span>
+      <span id="statusHint" style="margin-left:auto; color: var(--text-faint);"></span>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script src="pchip.js"></script>
+<script src="homography.js"></script>
+<script src="state.js"></script>
+<script src="canvas.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
