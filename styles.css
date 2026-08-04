@@ -253,6 +253,9 @@ a.filelink { color: var(--accent); }
   color: var(--text-dim); font-size: 11px; user-select: none;
 }
 .switch-mini input { accent-color: var(--accent); }
+.curve-detail { display: flex; align-items: center; gap: 5px; color: var(--text-dim); font-size: 11px; }
+.curve-detail input { width: 58px; padding: 3px 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; color: var(--text); font: inherit; }
+.curve-detail input:focus { outline: none; border-color: var(--accent); }
 
 .tip {
   font-size: 10px; color: var(--text-faint); line-height: 1.5; margin-top: 6px;

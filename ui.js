@@ -33,6 +33,13 @@ function initToolbar(){
 
   document.getElementById('chkDimOthers').onchange = render;
   document.getElementById('chkShowCalib').onchange = render;
+  const curveSamples = document.getElementById('curveSamples');
+  curveSamples.value = state.curveSamples;
+  curveSamples.addEventListener('input', e=>{
+    const value = Math.round(parseFloat(e.target.value));
+    state.curveSamples = Number.isFinite(value) ? Math.min(2000, Math.max(20, value)) : 120;
+    render();
+  });
 
   window.addEventListener('keydown', (e)=>{
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -466,6 +473,7 @@ function initProjectIO(){
 function onProjectImported(){
   document.getElementById('projectName').value = state.projectName;
   document.getElementById('rotationDeg').value = state.rotationDeg;
+  document.getElementById('curveSamples').value = state.curveSamples;
   if (state.image) document.getElementById('noImageMsg').style.display = 'none';
 
   rebuildWorkingImage();

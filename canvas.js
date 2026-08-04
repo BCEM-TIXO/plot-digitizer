@@ -178,7 +178,7 @@ function drawPropertyCurve(prop, alpha, isActive){
 
   const pxs = prop.points.map(p=>p.px);
   const pxMin = Math.min(...pxs), pxMax = Math.max(...pxs);
-  const steps = 120;
+  const steps = state.curveSamples;
   let started = false;
   for (let i=0;i<=steps;i++){
     const px = pxMin + (pxMax-pxMin)*i/steps;

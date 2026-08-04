@@ -13,6 +13,7 @@ const state = {
   rotationDeg: 0,
 
   view: { scale: 1, panX: 0, panY: 0 },
+  curveSamples: 240,
 
   xAxis: { p1: null, p2: null, val1: 0, val2: 1 }, // p1/p2 = {px,py} in working-image space
 
@@ -180,6 +181,9 @@ function buildExportData(){
       working_width: state.imgW,
       working_height: state.imgH
     },
+    display: {
+      curve_samples: state.curveSamples
+    },
     calibration: {
       x_axis: {
         p1: state.xAxis.p1, p2: state.xAxis.p2,
@@ -217,6 +221,9 @@ function importProjectData(data, onDone){
   const finish = ()=>{
     state.projectName = data.name || 'Без названия';
     state.rotationDeg = (data.image && data.image.rotation_deg) || 0;
+    state.curveSamples = data.display && data.display.curve_samples !== undefined
+      ? Math.min(2000, Math.max(20, Math.round(Number(data.display.curve_samples) || 120)))
+      : 120;
 
     const xa = (data.calibration && data.calibration.x_axis) || {};
     state.xAxis = { p1: xa.p1||null, p2: xa.p2||null, val1: xa.val1||0, val2: (xa.val2===undefined?1:xa.val2) };
