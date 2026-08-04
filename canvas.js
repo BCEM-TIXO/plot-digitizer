@@ -409,8 +409,7 @@ function initCanvasInteraction(){
         const key = d.which===1?'p1':'p2';
         state.xAxis[key] = {px: img.px, py: img.py};
       } else if (d.kind === 'yaxis'){
-        const axis = getYAxis(d.axisId);
-        if (axis){ const key = d.which===1?'p1':'p2'; axis[key] = {px: img.px, py: img.py}; }
+        setYAxisPoint(d.axisId, d.which, img);
       }
       render();
       return;
@@ -423,8 +422,10 @@ function initCanvasInteraction(){
   });
 
   window.addEventListener('mouseup', ()=>{
+    const dragged = state.dragging;
     state.panning = false;
     state.dragging = null;
+    if (dragged && dragged.kind === 'yaxis') refreshYAxesUI();
     canvas.classList.remove('panning');
   });
 

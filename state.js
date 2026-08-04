@@ -16,7 +16,7 @@ const state = {
 
   xAxis: { p1: null, p2: null, val1: 0, val2: 1 }, // p1/p2 = {px,py} in working-image space
 
-  yAxes: [], // {id,name,color,p1,p2,val1,val2}
+  yAxes: [], // {id,name,color,p1,p2,val1,val2,pointLinkId}
   properties: [], // {id,name,yAxisId,color,multiplier,visible,points:[{px,py}]}
 
   activePropId: null,
@@ -36,6 +36,18 @@ function activeProp(){
   return state.properties.find(p => p.id === state.activePropId) || null;
 }
 function getYAxis(id){ return state.yAxes.find(a=>a.id===id) || null; }
+
+function setYAxisPoint(axisId, which, point){
+  const axis = getYAxis(axisId);
+  if (!axis) return;
+  const key = which===1 ? 'p1' : 'p2';
+  const linkedAxes = axis.pointLinkId
+    ? state.yAxes.filter(a=>a.pointLinkId === axis.pointLinkId)
+    : [axis];
+  for (const linkedAxis of linkedAxes){
+    linkedAxis[key] = {px: point.px, py: point.py};
+  }
+}
 
 /* ======================================================================
    AXIS CALIBRATION MATH
@@ -91,6 +103,7 @@ function addYAxis(preset){
     name: 'Ось ' + (state.yAxes.length+1),
     color: nextColor(),
     p1: null, p2: null,
+    pointLinkId: null,
     val1: 0, val2: 1
   }, preset||{});
   state.yAxes.push(axis);
@@ -100,10 +113,13 @@ function addYAxis(preset){
 function duplicateYAxis(axisId){
   const src = getYAxis(axisId);
   if (!src) return null;
+  const pointLinkId = src.pointLinkId || uid('yaxislink');
+  src.pointLinkId = pointLinkId;
   const copy = {
     id: uid('yaxis'),
     name: src.name + ' (копия)',
     color: nextColor(),
+    pointLinkId,
     p1: src.p1 ? {px:src.p1.px, py:src.p1.py} : null,
     p2: src.p2 ? {px:src.p2.px, py:src.p2.py} : null,
     val1: src.val1, val2: src.val2
@@ -171,7 +187,8 @@ function buildExportData(){
       },
       y_axes: state.yAxes.map(a=>({
         id: a.id, name: a.name, color: a.color,
-        p1: a.p1, p2: a.p2, val1: a.val1, val2: a.val2
+        p1: a.p1, p2: a.p2, point_link_id: a.pointLinkId || null,
+        val1: a.val1, val2: a.val2
       }))
     },
     properties: propsOut
@@ -206,7 +223,8 @@ function importProjectData(data, onDone){
 
     state.yAxes = ((data.calibration && data.calibration.y_axes) || []).map(a=>({
       id: a.id || uid('yaxis'), name: a.name||'Ось', color: a.color||nextColor(),
-      p1: a.p1||null, p2: a.p2||null, val1: a.val1||0, val2: (a.val2===undefined?1:a.val2)
+      p1: a.p1||null, p2: a.p2||null, pointLinkId: a.point_link_id||null,
+      val1: a.val1||0, val2: (a.val2===undefined?1:a.val2)
     }));
 
     state.properties = (data.properties||[]).map(p=>({

@@ -121,8 +121,7 @@ function handleAxisPick(img){
   if (target.type === 'xaxis'){
     state.xAxis[target.which===1?'p1':'p2'] = {px: img.px, py: img.py};
   } else if (target.type === 'yaxis'){
-    const axis = getYAxis(target.axisId);
-    if (axis) axis[target.which===1?'p1':'p2'] = {px: img.px, py: img.py};
+    setYAxisPoint(target.axisId, target.which, img);
   }
   state.pickTarget = null;
   setMode('select');
@@ -167,7 +166,7 @@ function startPick(type, which, axisId){
   toast('Кликните на изображении, где находится точка ' + which);
 }
 
-/* ---- Y sub-axes ---- */
+/* ---- Y axes ---- */
 
 function initYAxesSection(){
   document.getElementById('btnAddYAxis').onclick = ()=>{ addYAxis(); refreshYAxesUI(); };
@@ -203,21 +202,21 @@ function renderYAxisCard(axis){
 
   const dupBtn = document.createElement('button');
   dupBtn.className = 'btn ghost small'; dupBtn.textContent = '⧉';
-  dupBtn.title = 'Дублировать подось (с той же калибровкой)';
+  dupBtn.title = 'Дублировать ось (с общими точками Y1/Y2)';
   dupBtn.onclick = ()=>{
     duplicateYAxis(axis.id);
     refreshYAxesUI();
     refreshPropsList();
-    toast('Подось продублирована');
+    toast('Ось продублирована: точки Y1/Y2 связаны');
   };
   head.appendChild(dupBtn);
 
   const delBtn = document.createElement('button');
   delBtn.className = 'btn ghost danger small'; delBtn.textContent = '✕';
-  delBtn.title = 'Удалить подось';
+  delBtn.title = 'Удалить ось';
   delBtn.onclick = ()=>{
     if (state.properties.some(p=>p.yAxisId===axis.id)){
-      toast('Сначала отвяжите свойства от этой подоси', true); return;
+      toast('Сначала отвяжите свойства от этой оси', true); return;
     }
     state.yAxes = state.yAxes.filter(a=>a.id!==axis.id);
     refreshYAxesUI();
@@ -338,7 +337,7 @@ function renderPropCard(prop){
 
     const row1 = document.createElement('div'); row1.className='field-row';
     const axisField = document.createElement('div'); axisField.className='field';
-    axisField.innerHTML = '<label>Подось Y</label>';
+    axisField.innerHTML = '<label>Ось Y</label>';
     const sel = document.createElement('select');
     for (const a of state.yAxes){
       const opt = document.createElement('option'); opt.value=a.id; opt.textContent = a.name;
