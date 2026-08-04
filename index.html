@@ -53,22 +53,6 @@
         <div class="tip">Клик по двум точкам, которые должны лежать на одной горизонтали — угол посчитается и применится автоматически. Можно поправить вручную полем выше.</div>
       </div>
 
-      <!-- ---- Perspective / frame corners ---- -->
-      <div class="section" id="sectionFrameCorners">
-        <div class="section-head">
-          <div class="section-title">Коррекция перспективы (опц.)</div>
-        </div>
-        <div class="calib-point-head" style="margin-bottom:6px;">
-          <span>Статус</span>
-          <span class="status unset" id="frameCornersStatus">не используется</span>
-        </div>
-        <div class="btn-row">
-          <button class="btn small" id="btnPickCorners">Указать 4 угла рамки →</button>
-          <button class="btn small danger" id="btnResetCorners" disabled>Сбросить</button>
-        </div>
-        <div class="tip">Только если график заключён в прямоугольную рамку и на скане виден перекос (не просто наклон, а трапеция — например фото не строго анфас). Указывает по порядку: верх-лево → верх-право → низ-право → низ-лево. Заменяет собой обычный поворот — если рамки нет или перекоса нет, эта функция не нужна.</div>
-      </div>
-
       <!-- ---- X axis ---- -->
       <div class="section" id="sectionXAxis">
         <div class="section-head">
@@ -148,7 +132,6 @@
 <div id="toast"></div>
 
 <script src="pchip.js"></script>
-<script src="homography.js"></script>
 <script src="state.js"></script>
 <script src="canvas.js"></script>
 <script src="ui.js"></script>

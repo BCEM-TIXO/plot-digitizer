@@ -12,13 +12,6 @@ const state = {
   imgW: 0, imgH: 0,
   rotationDeg: 0,
 
-  // Optional perspective correction: 4 corners of the plot's bounding frame,
-  // in ORIGINAL (unrotated, unwarped) image pixel coordinates.
-  // When set, rebuildWorkingImage() uses a full homography instead of a
-  // simple rotation. When null (default / old projects), behavior is
-  // unchanged from the plain-rotation path.
-  frameCorners: null, // {tl:{x,y}, tr:{x,y}, br:{x,y}, bl:{x,y}} | null
-
   view: { scale: 1, panX: 0, panY: 0 },
 
   xAxis: { p1: null, p2: null, val1: 0, val2: 1 }, // p1/p2 = {px,py} in working-image space
@@ -33,7 +26,6 @@ const state = {
 
   dragging: null, // {kind:'point', propId, idx} or {kind:'xaxis',which} or {kind:'yaxis',axisId,which} or {kind:'corner',which}
   rotPick: { p1: null, p2: null }, // temp px points on working image for rotation calc
-  cornerPick: [], // temp px points (original image space) while picking the 4 frame corners, in order TL,TR,BR,BL
 
   panning: false,
   panStart: null,
@@ -169,7 +161,6 @@ function buildExportData(){
     image: {
       data_url: state.imageDataURL,
       rotation_deg: state.rotationDeg,
-      frame_corners: state.frameCorners, // null unless perspective correction was used
       working_width: state.imgW,
       working_height: state.imgH
     },
@@ -209,9 +200,6 @@ function importProjectData(data, onDone){
   const finish = ()=>{
     state.projectName = data.name || 'Без названия';
     state.rotationDeg = (data.image && data.image.rotation_deg) || 0;
-    // old projects (or ones that never used the frame-corners feature) simply
-    // won't have this field -> defaults to null -> plain-rotation path, unchanged
-    state.frameCorners = (data.image && data.image.frame_corners) || null;
 
     const xa = (data.calibration && data.calibration.x_axis) || {};
     state.xAxis = { p1: xa.p1||null, p2: xa.p2||null, val1: xa.val1||0, val2: (xa.val2===undefined?1:xa.val2) };

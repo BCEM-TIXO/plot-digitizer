@@ -11,8 +11,7 @@ function setMode(m){
   document.getElementById('modePan').classList.toggle('on', m==='pan');
   canvas.classList.toggle('pan-mode', m==='pan');
   const labels = {select:'выбор', addpoint:'добавление точки', pan:'панорамирование',
-    'pick-rot':'выбор точек поворота', 'pick-xaxis':'калибровка X', 'pick-yaxis':'калибровка Y',
-    'pick-corners':'выбор углов рамки'};
+    'pick-rot':'выбор точек поворота', 'pick-xaxis':'калибровка X', 'pick-yaxis':'калибровка Y'};
   document.getElementById('statusMode').innerHTML = 'Режим: <b>'+(labels[m]||m)+'</b>';
   let hint = '';
   if (m === 'addpoint'){
@@ -20,11 +19,6 @@ function setMode(m){
     hint = p ? ('клик — добавить точку для «'+p.name+'»') : 'выберите активное свойство слева';
   } else if (m === 'select') hint = 'клик по точке — перетаскивание, Delete — удалить';
   else if (m === 'pan') hint = 'зажмите и тащите для панорамирования';
-  else if (m === 'pick-corners'){
-    const n = state.cornerPick.length;
-    const names = ['верх-лево','верх-право','низ-право','низ-лево'];
-    hint = n < 4 ? ('клик — угол «'+names[n]+'» ('+(n+1)+'/4)') : '';
-  }
   document.getElementById('statusHint').textContent = hint;
 }
 
@@ -79,10 +73,6 @@ function initProjectName(){
 function initRotation(){
   document.getElementById('btnPickRotation').onclick = ()=>{
     if (!state.image){ toast('Сначала загрузите изображение', true); return; }
-    if (state.frameCorners){
-      toast('Коррекция по 4 углам активна — сначала отключите её (кнопка ниже), чтобы использовать простой поворот', true);
-      return;
-    }
     state.rotPick = {p1:null, p2:null};
     setMode('pick-rot');
     document.getElementById('btnPickRotation').classList.add('active');
@@ -90,7 +80,6 @@ function initRotation(){
   };
 
   document.getElementById('rotationDeg').addEventListener('change', (e)=>{
-    if (state.frameCorners){ toast('Коррекция по 4 углам активна — поворот сейчас не действует', true); }
     const v = parseFloat(e.target.value);
     state.rotationDeg = isNaN(v)?0:v;
     rebuildWorkingImage();
@@ -115,69 +104,6 @@ function applyRotationFromPicks(){
   fitView();
   render();
   toast('Поворот применён: ' + state.rotationDeg + '°');
-}
-
-/* ======================================================================
-   FRAME CORNERS (perspective / homography correction)
-
-   Optional alternative to the plain rotation above. Only relevant if the
-   plot has a visible rectangular border on the scan/photo and that border
-   looks like a non-parallelogram (perspective skew) rather than a simple
-   tilt. Mutually exclusive with rotationDeg-based correction.
-   ====================================================================== */
-
-function initFrameCorners(){
-  document.getElementById('btnPickCorners').onclick = ()=>{
-    if (!state.image){ toast('Сначала загрузите изображение', true); return; }
-    state.cornerPick = [];
-    // show the raw, untransformed image so clicks are recorded in the same
-    // coordinate space frameCorners is defined in
-    showRawImageForCornerPicking();
-    setMode('pick-corners');
-    document.getElementById('btnPickCorners').classList.add('active');
-    fitView();
-    render();
-    toast('Кликните 4 угла рамки графика по порядку: верх-лево, верх-право, низ-право, низ-лево');
-  };
-
-  document.getElementById('btnResetCorners').onclick = ()=>{
-    state.frameCorners = null;
-    state.cornerPick = [];
-    refreshFrameCornersUI();
-    rebuildWorkingImage();
-    fitView();
-    render();
-    toast('Коррекция по 4 углам отключена — используется обычный поворот');
-  };
-}
-
-function applyCornerPicks(){
-  const cp = state.cornerPick;
-  if (cp.length !== 4) return;
-  state.frameCorners = { tl: {x:cp[0].px,y:cp[0].py}, tr: {x:cp[1].px,y:cp[1].py},
-                          br: {x:cp[2].px,y:cp[2].py}, bl: {x:cp[3].px,y:cp[3].py} };
-  state.cornerPick = [];
-  document.getElementById('btnPickCorners').classList.remove('active');
-  setMode('select');
-  refreshFrameCornersUI();
-  rebuildWorkingImage();
-  fitView();
-  render();
-  toast('Коррекция перспективы применена');
-}
-
-function refreshFrameCornersUI(){
-  const status = document.getElementById('frameCornersStatus');
-  const resetBtn = document.getElementById('btnResetCorners');
-  if (state.frameCorners){
-    status.textContent = 'активна (4 угла заданы)';
-    status.classList.add('set'); status.classList.remove('unset');
-    resetBtn.disabled = false;
-  } else {
-    status.textContent = 'не используется';
-    status.classList.remove('set'); status.classList.add('unset');
-    resetBtn.disabled = true;
-  }
 }
 
 /* ======================================================================
@@ -488,9 +414,7 @@ function loadImageFile(f){
       state.image = img;
       state.imageDataURL = ev.target.result;
       state.rotationDeg = 0;
-      state.frameCorners = null; // corners from a previous image no longer apply
       document.getElementById('rotationDeg').value = 0;
-      refreshFrameCornersUI();
       rebuildWorkingImage();
       document.getElementById('noImageMsg').style.display = 'none';
       // wait a frame so the canvas/wrap layout is settled before fitting the view
@@ -544,7 +468,6 @@ function onProjectImported(){
   refreshXAxisUI();
   refreshYAxesUI();
   refreshPropsList();
-  refreshFrameCornersUI();
   setMode('select');
 
   // same layout-settle fix as initial load: wait a frame before fitting/rendering

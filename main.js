@@ -7,7 +7,6 @@
 initProjectName();
 initToolbar();
 initRotation();
-initFrameCorners();
 initXAxisInputs();
 initYAxesSection();
 initPropsSection();
@@ -19,5 +18,4 @@ setMode('select');
 refreshXAxisUI();
 refreshYAxesUI();
 refreshPropsList();
-refreshFrameCornersUI();
 resizeCanvasToWrap();

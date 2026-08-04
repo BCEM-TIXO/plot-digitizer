@@ -7,39 +7,10 @@
    calibration/points are simply in "image space" of that baked image.
    ====================================================================== */
 
-let workImageCanvas = null; // offscreen canvas with rotation (or homography) baked in
-
-// While picking the 4 frame corners, we deliberately show the RAW image
-// (no rotation, no homography) so that the 4 clicks are recorded in the
-// same coordinate space as state.frameCorners is defined in (original
-// image pixels). This avoids having to invert a not-yet-computed transform.
-function showRawImageForCornerPicking(){
-  if (!state.image) return;
-  const srcW = state.image.naturalWidth, srcH = state.image.naturalHeight;
-  workImageCanvas = document.createElement('canvas');
-  workImageCanvas.width = srcW; workImageCanvas.height = srcH;
-  workImageCanvas.getContext('2d').drawImage(state.image, 0, 0);
-  state.imgW = srcW; state.imgH = srcH;
-}
+let workImageCanvas = null; // offscreen canvas with rotation baked in
 
 function rebuildWorkingImage(){
   if (!state.image) { workImageCanvas = null; return; }
-
-  // If 4 frame corners are set, use full perspective correction (homography)
-  // instead of a plain rotation. This is mutually exclusive with rotationDeg:
-  // picking corners is a replacement for rotation, not an addition to it.
-  if (state.frameCorners){
-    const c = state.frameCorners;
-    const warped = warpImageByCorners(state.image, c);
-    if (warped){
-      workImageCanvas = warped;
-      state.imgW = warped.width;
-      state.imgH = warped.height;
-      return;
-    }
-    // fall through to plain rotation if the homography solve failed
-    // (e.g. degenerate/collinear corners)
-  }
 
   const srcW = state.image.naturalWidth, srcH = state.image.naturalHeight;
   const rad = state.rotationDeg * Math.PI/180;
@@ -146,8 +117,6 @@ function render(){
   }
 
   drawRotationPicks();
-  drawCornerPicks();
-  drawAppliedCornersIfRaw();
 }
 
 function drawPropertyPoints(prop, alpha, isActive){
@@ -286,54 +255,6 @@ function drawRotationPicks(){
   ctx.restore();
 }
 
-const CORNER_LABELS = ['TL','TR','BR','BL'];
-
-function drawCornerPicks(){
-  const cp = state.cornerPick;
-  if (!cp || !cp.length) return;
-  ctx.save();
-  for (let i=0;i<cp.length;i++){
-    const s = imgToScreen(cp[i].px, cp[i].py);
-    drawCross(s, '#d0a8ff', CORNER_LABELS[i]);
-  }
-  if (cp.length > 1){
-    ctx.strokeStyle = '#d0a8ff'; ctx.lineWidth = 1.2; ctx.setLineDash([3,3]);
-    ctx.beginPath();
-    const s0 = imgToScreen(cp[0].px, cp[0].py);
-    ctx.moveTo(s0.x, s0.y);
-    for (let i=1;i<cp.length;i++){
-      const s = imgToScreen(cp[i].px, cp[i].py);
-      ctx.lineTo(s.x, s.y);
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  ctx.restore();
-}
-
-// Draw the already-applied frame corners (once frameCorners is set) as a
-// persistent quad overlay, so the user can see/re-pick them later. These
-// corners are in ORIGINAL image space, but once frameCorners is active the
-// working image IS the warped rectangle — so we only show this overlay
-// while corner-picking mode is showing the raw image.
-function drawAppliedCornersIfRaw(){
-  if (!state.frameCorners) return;
-  if (state.mode !== 'pick-corners') return;
-  const c = state.frameCorners;
-  const order = [c.tl, c.tr, c.br, c.bl];
-  ctx.save();
-  ctx.globalAlpha = 0.5;
-  ctx.strokeStyle = '#d0a8ff'; ctx.lineWidth = 1; ctx.setLineDash([2,3]);
-  ctx.beginPath();
-  const s0 = imgToScreen(order[0].x, order[0].y);
-  ctx.moveTo(s0.x, s0.y);
-  for (let i=1;i<order.length;i++){ const s = imgToScreen(order[i].x, order[i].y); ctx.lineTo(s.x,s.y); }
-  ctx.closePath();
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.restore();
-}
-
 /* ======================================================================
    HIT TESTING
    ====================================================================== */
@@ -411,18 +332,6 @@ function initCanvasInteraction(){
       else if (!state.rotPick.p2){
         state.rotPick.p2 = {px:img.px, py:img.py};
         applyRotationFromPicks();
-      }
-      render();
-      return;
-    }
-
-    if (state.mode === 'pick-corners'){
-      const img = screenToImg(sx,sy);
-      state.cornerPick.push({px: img.px, py: img.py});
-      if (state.cornerPick.length === 4){
-        applyCornerPicks();
-      } else {
-        setMode('pick-corners'); // refresh the "N/4" hint in the status bar
       }
       render();
       return;
