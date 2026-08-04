@@ -9,14 +9,34 @@
 
 let workImageCanvas = null; // offscreen canvas with rotation baked in
 
+function rotatedImageSize(rotationDeg){
+  const srcW = state.image.naturalWidth, srcH = state.image.naturalHeight;
+  const rad = rotationDeg * Math.PI/180;
+  return {
+    srcW, srcH, rad,
+    width: Math.round(srcW*Math.abs(Math.cos(rad)) + srcH*Math.abs(Math.sin(rad))),
+    height: Math.round(srcW*Math.abs(Math.sin(rad)) + srcH*Math.abs(Math.cos(rad)))
+  };
+}
+
+function workingToOriginal(point, rotationDeg){
+  const {srcW, srcH, rad, width, height} = rotatedImageSize(rotationDeg);
+  const x = point.px - width/2, y = point.py - height/2;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  return { px: x*cos + y*sin + srcW/2, py: -x*sin + y*cos + srcH/2 };
+}
+
+function originalToWorking(point, rotationDeg){
+  const {srcW, srcH, rad, width, height} = rotatedImageSize(rotationDeg);
+  const x = point.px - srcW/2, y = point.py - srcH/2;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  return { px: x*cos - y*sin + width/2, py: x*sin + y*cos + height/2 };
+}
+
 function rebuildWorkingImage(){
   if (!state.image) { workImageCanvas = null; return; }
 
-  const srcW = state.image.naturalWidth, srcH = state.image.naturalHeight;
-  const rad = state.rotationDeg * Math.PI/180;
-  const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
-  const newW = Math.round(srcW*cos + srcH*sin);
-  const newH = Math.round(srcW*sin + srcH*cos);
+  const {srcW, srcH, rad, width:newW, height:newH} = rotatedImageSize(state.rotationDeg);
   workImageCanvas = document.createElement('canvas');
   workImageCanvas.width = newW; workImageCanvas.height = newH;
   const ctx2 = workImageCanvas.getContext('2d');

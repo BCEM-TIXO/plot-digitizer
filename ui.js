@@ -91,17 +91,22 @@ function initRotation(){
 function applyRotationFromPicks(){
   const {p1,p2} = state.rotPick;
   if (!p1 || !p2) return;
+  const originalP1 = workingToOriginal(p1, state.rotationDeg);
+  const originalP2 = workingToOriginal(p2, state.rotationDeg);
   const dx = p2.px-p1.px, dy = p2.py-p1.py;
   const angleRad = Math.atan2(dy,dx);
   const angleDeg = angleRad*180/Math.PI;
   const newRot = (state.rotationDeg||0) - angleDeg;
   state.rotationDeg = round2(normalizeAngle(newRot));
   document.getElementById('rotationDeg').value = state.rotationDeg;
+  state.xAxis.p1 = originalToWorking(originalP1, state.rotationDeg);
+  state.xAxis.p2 = originalToWorking(originalP2, state.rotationDeg);
   state.rotPick = {p1:null, p2:null};
   document.getElementById('btnPickRotation').classList.remove('active');
   setMode('select');
   rebuildWorkingImage();
   fitView();
+  refreshXAxisUI();
   render();
   toast('Поворот применён: ' + state.rotationDeg + '°');
 }
