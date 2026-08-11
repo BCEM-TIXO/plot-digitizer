@@ -412,8 +412,77 @@ function initImageLoading(){
   document.getElementById('fileImage').addEventListener('change', (e)=>{
     const f = e.target.files[0];
     if (!f) return;
-    loadImageFile(f);
+    handleIncomingFile(f);
     e.target.value = '';
+  });
+
+  initFileDropAndPaste();
+}
+
+function fileKind(f){
+  const name = (f.name || '').toLowerCase();
+  if ((f.type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/.test(name)) return 'image';
+  if (f.type === 'application/json' || /\.json$/.test(name)) return 'project';
+  return null;
+}
+
+function handleIncomingFile(f){
+  const kind = fileKind(f);
+  if (kind === 'image') loadImageFile(f);
+  else if (kind === 'project') loadProjectFile(f);
+  else toast('Поддерживаются изображения и проекты JSON', true);
+}
+
+function initFileDropAndPaste(){
+  const dropTarget = document.getElementById('canvas-wrap');
+  let dragDepth = 0;
+
+  dropTarget.addEventListener('dragenter', e=>{
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+    e.preventDefault();
+    dragDepth++;
+    dropTarget.classList.add('file-dragging');
+  });
+  dropTarget.addEventListener('dragover', e=>{
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  dropTarget.addEventListener('dragleave', ()=>{
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropTarget.classList.remove('file-dragging');
+  });
+  dropTarget.addEventListener('drop', e=>{
+    e.preventDefault();
+    dragDepth = 0;
+    dropTarget.classList.remove('file-dragging');
+    const files = Array.from(e.dataTransfer.files || []);
+    if (!files.length) return;
+    if (files.length > 1) toast('Будет открыт только первый файл');
+    handleIncomingFile(files[0]);
+  });
+
+  window.addEventListener('paste', e=>{
+    const target = e.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    const files = Array.from(e.clipboardData && e.clipboardData.files || []);
+    const file = files.find(f=>fileKind(f));
+    if (file){
+      e.preventDefault();
+      handleIncomingFile(file);
+      return;
+    }
+
+    const text = (e.clipboardData && e.clipboardData.getData('text/plain') || '').trim();
+    if (!text.startsWith('{')) return;
+    try {
+      const data = JSON.parse(text);
+      if (data.format !== 'plot-digitizer-project' && (!data.calibration || !data.properties)) return;
+      e.preventDefault();
+      importProjectPayload(data, 'из буфера');
+    } catch(err){
+      // Ignore ordinary clipboard text that only happens to start with a brace.
+    }
   });
 }
 
@@ -454,20 +523,36 @@ function initProjectIO(){
   document.getElementById('fileProject').addEventListener('change', (e)=>{
     const f = e.target.files[0];
     if (!f) return;
-    const reader = new FileReader();
-    reader.onload = (ev)=>{
-      try {
-        const data = JSON.parse(ev.target.result);
-        importProjectData(data, onProjectImported);
-        toast('Проект импортирован');
-      } catch(err){
-        console.error(err);
-        toast('Ошибка чтения проекта: ' + err.message, true);
-      }
-    };
-    reader.readAsText(f);
+    handleIncomingFile(f);
     e.target.value = '';
   });
+}
+
+function loadProjectFile(f){
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try {
+      const data = JSON.parse(ev.target.result);
+      importProjectPayload(data, f.name || 'из буфера');
+    } catch(err){
+      console.error(err);
+      toast('Ошибка чтения проекта: ' + err.message, true);
+    }
+  };
+  reader.onerror = ()=> toast('Ошибка чтения файла проекта', true);
+  reader.readAsText(f);
+}
+
+function importProjectPayload(data, sourceName){
+  try {
+    importProjectData(data, ()=>{
+      onProjectImported();
+      toast('Проект импортирован: ' + sourceName);
+    });
+  } catch(err){
+    console.error(err);
+    toast('Ошибка чтения проекта: ' + err.message, true);
+  }
 }
 
 function onProjectImported(){
